@@ -45,6 +45,14 @@ def test_good_login_shows_home_page(client):
     assert b"alice@example.com" in home_page.data
 
 
+def test_login_page_shows_demo_admin_login(client):
+    """The login page lists the demo admin email and password, so nobody gets stuck."""
+    login_page = client.get("/login")
+
+    assert b"admin@example.com" in login_page.data
+    assert b"admin-demo-pass" in login_page.data
+
+
 def test_bad_email_and_bad_password_show_same_page(client):
     """A wrong email and a wrong password give the exact same response."""
     wrong_email = log_in(client, "nobody@example.com", ALICE["password"])

@@ -1,414 +1,245 @@
-# Risk-Based Authentication
+# Team 20: Keeping Accounts Safe After a Password Is Stolen
 
-**Protecting accounts even after a password is stolen.**
+CS2413 Information Security, University of New Brunswick, Fall 2026.
 
-CS2413 Information Security, University of New Brunswick, Fall 2026. Team 20.
+A small website with a login page. If someone logs in with a stolen password from an
+unusual place or device, the site notices and asks for an extra check before letting
+them in.
 
-## How to run
+## How to run it
 
-You only need Python 3.11 or newer. No Docker, no database setup, no config files.
+You only need **Python 3.11 or newer**. Nothing else to install.
+
+**Step 1.** Download the project and go into its folder:
 
 ```
 git clone https://github.com/AaryanKapoor08/team20.git
 cd team20
+```
+
+**Step 2.** Start it:
+
+```
 python run.py
 ```
 
-On a Mac, use `python3 run.py`. Then open **http://localhost:8000** in your browser.
+On a Mac, type `python3 run.py` instead.
 
-The first run installs everything and creates the demo accounts. Later runs just start the app.
+The first time, this takes about a minute because it installs what the project needs.
+When it is ready, the website opens in your browser by itself. If it does not, open
+**http://localhost:8000** yourself.
 
-### Demo logins
+**Step 3.** Log in with one of the accounts below.
 
-All four accounts use a public password (local testing only). Risk is judged from *how* a
-login happens, not from the account, so every account logs in at **low risk** the first time
-and goes straight in. The table shows what each account is set up to demonstrate.
+**To stop the website,** go back to the terminal and press `Ctrl+C`.
+Running `python run.py` again later just starts it again (no reinstall).
 
-| Email | Password | Role | What to try |
-|---|---|---|---|
-| `admin@example.com` | `admin-demo-pass` | admin | Log in, then open the **admin dashboard** at `/admin` (recent logins, blocked IPs, log status, charts). |
-| `alice@example.com` | `alice-demo-pass` | user | Log in, then **set up an authenticator app** from the home page. A later unusual login asks for a 6-digit code (medium risk). |
-| `bob@example.com` | `bob-demo-pass` | user | Log in, then **add a passkey** from the home page. A later very unusual login requires it (high risk). |
-| `carol@example.com` | `carol-demo-pass` | user | A plain **low-risk** login: straight in, no extra step. |
+## Logins
 
-**Seeing the extra steps.** On a fresh install every request looks local, so logins stay low
-risk. To make a login look unusual (different country, network or browser) start the app in lab
-mode and run the attack scripts, which fake that context safely on localhost:
+These are made automatically the first time you run it. They are also shown on the login page.
 
+| Email | Password | What it is |
+|---|---|---|
+| `admin@example.com` | `admin-demo-pass` | Admin. After logging in, click **Open the security dashboard** (or go to `/admin`). |
+| `alice@example.com` | `alice-demo-pass` | Normal user |
+| `bob@example.com` | `bob-demo-pass` | Normal user |
+| `carol@example.com` | `carol-demo-pass` | Normal user |
+
+The admin dashboard shows every recent login, the risk level it got and why, any blocked
+addresses, and whether the security log has been tampered with.
+
+## How to run the tests
+
+The tests need two extra packages (pytest and a chart library). From the project folder:
+
+Windows:
 ```
-python run.py --lab
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
 ```
 
-See **section C** below. Experiments E2 and E7 walk through the medium (code) and high (passkey)
-cases end to end.
+Mac:
+```
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
 
-## The problem
+Run `python run.py` once first, because it creates the `.venv` folder. You should see
+`130 passed` after about a minute.
 
-Passwords get stolen all the time: fake login pages, malware on someone's laptop, and leaked
-databases. Once an attacker has the right password, a normal login page cannot tell them apart
-from the real user.
+## What the project does
 
-This project asks: **can we still protect an account after its password is stolen?**
+Every login is checked for more than the password. The site looks at where the login comes
+from (country and network), which browser and device is used, and how many failed logins are
+happening. Then it decides:
 
-## What the app does
-
-Every login is checked for more than just the password. The app looks at *how* the login is
-happening: where it comes from, what browser and device it uses, and whether lots of failed
-logins are happening at the same time. It gives each login a risk level:
-
-| Risk | What happens |
+| How the login looks | What happens |
 |---|---|
-| Low (looks like the usual user) | Logs in normally |
-| Medium (something is unusual) | Must also enter a 6-digit code from an authenticator app |
-| High (very unusual) | Must use a passkey (fingerprint, face or device PIN), or is blocked |
+| Normal (low risk) | Logs straight in |
+| A bit unusual (medium risk) | Must also type a 6-digit code from an authenticator app |
+| Very unusual (high risk) | Must use a passkey (fingerprint, face or PIN), or is blocked |
+
+On your own computer every login looks normal, so you will go straight in. To try the extra
+checks, log in and turn them on from the home page (authenticator app or passkey). The attack
+scripts in section C fake unusual logins so you can see the site react.
 
 Other protections:
 
-- **Safe password storage.** Passwords are scrambled with Argon2id (slow and one-way), plus a
-  secret key (the "pepper") kept outside the database. A stolen database alone is not enough to
-  recover them.
-- **Encrypted app codes.** The secrets behind the 6-digit codes are stored encrypted (AES-GCM).
-- **Logins tied to the device.** If someone copies a logged-in user's cookie to another computer,
-  the session is ended.
-- **A log that can't be secretly edited.** Every security event is recorded, and each entry is
-  linked to the one before it, so changing any entry is detected.
-- **Admin dashboard.** Shows recent logins, why each one got its risk level, blocked addresses,
-  and whether the log is intact.
-- **Firewall rules.** Addresses that behave like attackers get blocked, and the admin page only
-  opens from allowed addresses.
+- **Passwords are stored scrambled** (Argon2id plus a secret key kept outside the database), so a
+  stolen database does not give away the passwords.
+- **The authenticator secrets are encrypted** (AES).
+- **A login only works on the device it was made on.** A copied login cookie used on another
+  computer is rejected.
+- **The security log cannot be quietly edited.** Each entry is linked to the one before it, so a
+  changed entry is caught.
+- **Addresses that act like attackers get blocked**, and the admin page only opens from the
+  computer the site runs on.
 
-The app runs in one of two profiles. `python run.py` uses **ADAPTIVE** (everything above).
-`python run.py --baseline` uses **BASELINE** (password + rate limit + lockout only, like most
-sites), which the experiments compare against.
-
-## Tech stack
-
-| Tool | What we use it for |
-|---|---|
-| Python + Flask | The web app |
-| SQLite | The database (a single file, built into Python) |
-| Plain HTML and CSS | The web pages |
-| Argon2 | Storing passwords safely |
-| cryptography (AES) | Encrypting the secrets behind the 6-digit codes |
-| pyotp + qrcode | 6-digit authenticator codes and the QR code to set them up |
-| webauthn | Passkeys |
-| Chart.js | Charts on the admin dashboard |
-| pytest | Automated tests |
-| matplotlib | Charts for the experiment results |
-| hashcat | Password-cracking tool, used only in one experiment (optional) |
-| Nginx + Docker | Optional second way to run the app, with an extra firewall in front |
-
-Everything installs with Python's normal package installer (or `uv`) and works the same on
-Windows and Mac.
+The secret keys are made on the first run and saved in `keys.json`. That file is never uploaded.
 
 ---
 
-# Section A: Implementation (`app/`, `nginx/`)
+# Section A: The website (`app/`)
 
-The web app lives in `app/`. One file does one job.
+One file, one job.
 
 | File | What it does |
 |---|---|
-| `run.py` | One command to set up and start the app. Checks Python, makes the virtual environment, installs packages, starts Flask on `localhost:8000`. |
-| `app/routes.py` | Builds the Flask app. The login, logout and home pages. Keeps the routes thin. |
-| `app/step_up_routes.py` | The authenticator-app and passkey setup and verify pages. |
-| `app/admin_routes.py` | The admin dashboard, the unblock-IP action, and the experiment charts. |
-| `app/dashboard.py` | Reads the lists and counts the admin dashboard shows. |
-| `app/config.py` | Settings, the security profile, and loading or making `keys.json`. |
-| `app/db.py` | The database connection, the tables, and the demo users. |
-| `app/passwords.py` | Hashing and checking passwords (Argon2id + pepper). |
-| `app/client_context.py` | Works out the IP, country, network and browser of a request (and reads the lab header). |
-| `app/risk.py` | Gives a login a risk score, a level and the reasons. |
-| `app/limits.py` | Per-IP rate limit and account lockout (the BASELINE defense). |
-| `app/totp.py` | Authenticator-app codes and the AES-encrypted secrets. |
-| `app/passkeys.py` | Passkey (WebAuthn) register and login. |
-| `app/sessions.py` | Device-bound login sessions. |
-| `app/audit_log.py` | The hash-chained security log and the chain check. |
-| `app/firewall.py` | The IP blocklist and the admin-IP allowlist, inside Flask. |
-| `app/csrf.py` | A CSRF token for every form. |
-| `app/templates/`, `app/static/` | The HTML pages, the stylesheet, and the local JS files (passkey helper, Chart.js). |
-| `nginx/` | Optional Nginx firewall config, used only with Docker. |
-
-Security choices worth calling out:
-
-- The **pepper, AES key and Flask secret key** are made on first run and saved to `keys.json`,
-  which is never committed. A leaked database alone cannot undo the hashing or decrypt the codes.
-- SQL always uses `?` placeholders, never string building.
-- A wrong email and a wrong password show the **same** message, and a wrong email still runs a
-  full password check, so timing does not leak which emails exist.
-- Only the **hash** of a session token is stored, so a database leak gives no live sessions.
-- Session cookies are `HttpOnly` and `SameSite=Lax`.
+| `run.py` | Installs everything the first time, then starts the website |
+| `app/routes.py` | Login, logout and home pages |
+| `app/step_up_routes.py` | Pages to set up and use the authenticator app and passkey |
+| `app/admin_routes.py`, `app/dashboard.py` | The admin dashboard |
+| `app/config.py` | Settings and the secret keys |
+| `app/db.py` | The database (one SQLite file) and the demo accounts |
+| `app/passwords.py` | Scrambling and checking passwords |
+| `app/client_context.py` | Works out the IP, country, network and browser of a login |
+| `app/risk.py` | Gives each login a risk score and level |
+| `app/limits.py` | Limits on failed logins and account lockout |
+| `app/totp.py` | The 6-digit authenticator codes |
+| `app/passkeys.py` | Passkeys |
+| `app/sessions.py` | Keeping a login tied to one device |
+| `app/audit_log.py` | The linked security log |
+| `app/firewall.py` | Blocked addresses and who may open the admin page |
+| `app/csrf.py` | Protects every form from being sent by another website |
+| `app/templates/`, `app/static/` | The web pages and their style |
 
 ---
 
-# Section B: Experimental setup
+# Section B: Test setup
 
-All experiments were run on one machine. Numbers in section D are from this setup.
+All experiments ran on one laptop: Windows 11, AMD Ryzen 7 8845HS, Python 3.11.
 
-**Machine**
-
-- Laptop: Windows 11 Home (build 10.0.26300)
-- CPU: AMD Ryzen 7 8845HS (8 cores / 16 threads)
-- GPU: NVIDIA GeForce RTX 4050 Laptop (not used; only needed for the optional hashcat run in E1)
-- Python: 3.11.15 (the project's `.venv`)
-
-**Package versions (relevant to the experiments)**
-
-- flask 3.1.3
-- argon2-cffi 25.1.0 (Argon2id)
-- cryptography 50.0.2
-- bcrypt 5.0.0
-- pyotp 2.10.0
-- matplotlib 3.11.2
-
-**Password-hashing settings (used by the app and measured in E1)**
-
-- Argon2id: library defaults — time cost 3, memory 64 MiB, parallelism 4
-- bcrypt: cost factor 12
-- MD5, SHA-256: plain single-pass hashes (the weak baseline)
-
-**Risk thresholds (used by the app and varied in E3)**
-
-- Medium at score 3, high at 7, IP-block at 12 (see `app/config.py`).
-
-**Sample sizes**
-
-- E1: an 8-target hash set (5 weak + 3 strong) against a 4000-entry stand-in wordlist, 1.5 s
-  crack budget per target; speed measured over a 2 s run per algorithm.
-- E3: 1000 generated users, 12 history logins and 6 test logins each = 6000 honest logins scored,
-  against a fixed background of 1000 common logins. Fixed random seed, so the result repeats.
-
-**Two notes on what is not in the repo (and why the experiments still run anywhere):**
-
-- **hashcat (E1):** not installed on the build machine. E1 instead runs a reproducible pure-Python
-  dictionary attack that makes the same point; the script auto-uses hashcat if it is ever on PATH.
-- **Real login dataset (E3):** the public RBA dataset (Wiefling et al., CC BY 4.0) is ~15 GB and is
-  not downloaded or committed. E3 instead replays a generated population of honest users (stable
-  home device and network, with occasional honest changes) through the real risk engine. It models
-  the same false-positive question and runs on any machine.
-
-Wordlists and datasets, if ever added, go in `wordlists/` and `data/`, which are both gitignored.
+- Passwords: Argon2id with default settings (compared against MD5, SHA-256 and bcrypt in E1).
+- Risk levels: medium at a score of 3, high at 7, address blocked at 12 (in `app/config.py`).
+- E1 uses a 4000-word practice wordlist. E3 uses 6000 made-up honest logins from 1000 users.
+- The experiments use fixed inputs, so running them again gives the same numbers.
 
 ---
 
-# Section C: Experiments (`attacks/`, `experiments/`)
+# Section C: Attacks and experiments
 
-## The attackers (`attacks/`)
+## Attack scripts (`attacks/`)
 
-Five scripts attack our own app the way real attackers would. Each prints one clear result: got
-in or not, and which defense stopped it. They refuse to run against anything but localhost.
+Five scripts that pretend to be attackers. They only work against your own computer.
 
-| Attacker | What they know and try |
+| Script | The attacker |
 |---|---|
-| `naive_botnet.py` | Leaked passwords from many fake IPs and countries, a few tries per IP. |
-| `vpn_attacker.py` | The right password and the victim's country, but a different network and browser. |
-| `targeted_attacker.py` | Copies the victim's country, network and browser, and enters a phished 6-digit code. |
-| `infostealer.py` | The victim's password plus a copied login cookie, used from another context. |
-| `lockout_abuser.py` | Fails logins on purpose against real accounts to try to lock them out. |
+| `naive_botnet.py` | Tries leaked passwords from many fake addresses |
+| `vpn_attacker.py` | Has the right password but a different network and browser |
+| `targeted_attacker.py` | Copies the victim's location and browser, and has a phished code |
+| `infostealer.py` | Has the password and a stolen login cookie |
+| `lockout_abuser.py` | Fails logins on purpose to lock real users out |
 
-To run the attackers, start the app in lab mode (lab mode is what lets the scripts fake their
-context, and it is ignored when off), then run a script in a second terminal:
+To run one, start the website in "lab mode" (this lets the scripts fake where they come from),
+then run a script in a second terminal:
 
 ```
 python run.py --lab
 python attacks/vpn_attacker.py
 ```
 
-## The experiments (`experiments/`)
+## Experiments (`experiments/`)
 
-One command runs all seven experiments and redraws every chart into `results/`. There are three
-steps, and you only ever need step 2 once.
+One command runs all seven experiments and redraws the charts in `results/`.
 
-### Step 1: close the app
+1. Stop the website if it is running (`Ctrl+C`). The experiments start their own copy.
+2. Install the extra packages, if you have not already (see "How to run the tests").
+3. Run:
+   - Windows: `.venv\Scripts\python experiments\run_experiments.py`
+   - Mac: `.venv/bin/python experiments/run_experiments.py`
 
-If the app is running in a terminal window, click that window and press `Ctrl+C` to stop it.
-
-The experiments start their own copy of the app on port 8000, so that port has to be free. If the
-app is still running, the experiments would measure *it* instead, and the results would be wrong.
-
-(`python run.py --lab` from the section above is only for the attacker scripts. The experiments do
-not need it.)
-
-### Step 2: install the chart package (once)
-
-The experiments draw their charts with matplotlib. `run.py` does not install it, because the app
-itself never needs it. From the project folder, run:
-
-```
-uv sync
-```
-
-If you do not have `uv`, use this instead:
-
-```
-Windows:  .venv\Scripts\python -m pip install -r requirements-dev.txt
-Mac:      .venv/bin/python -m pip install -r requirements-dev.txt
-```
-
-### Step 3: run them
-
-```
-Windows:  .venv\Scripts\python experiments\run_experiments.py
-Mac:      .venv/bin/python experiments/run_experiments.py
-```
-
-Use that `.venv` one, not plain `python`. Plain `python` is the computer's own Python, and it does
-not have the project's packages.
-
-### What you should see
-
-It takes about 75 seconds. At the end it prints:
-
-```
-======================================================================
-Summary
-======================================================================
-  E1 hash cracking         skipped (no hashcat)
-  E2 attacker detection    ok
-  E3 false positives       ok
-  E4 stolen session        ok
-  E5 lockout abuse         ok
-  E6 log tampering         ok
-  E7 phishing relay        ok
-
-Done in 74 s. Charts and CSVs are in results/.
-```
-
-`E1 ... skipped (no hashcat)` is normal. hashcat is an optional outside tool that only E1 can use,
-and the E1 results already in `results/` are kept. Everything else should say `ok`.
-
-If a package is missing or port 8000 is busy, the script stops right away and prints exactly what
-to do, so you never get a wall of red text.
-
-### Running one experiment on its own
-
-Same Python, just name the file:
-
-```
-Windows:  .venv\Scripts\python experiments\e3_false_positives.py
-Mac:      .venv/bin/python experiments/e3_false_positives.py
-```
-
-Each of E2 to E7 starts the app itself on a fresh temporary database, so it needs no running
-server and leaves nothing behind.
+It takes about 75 seconds. Every line should say `ok`, except
+`E1 ... skipped (no hashcat)`, which is normal: hashcat is an optional outside tool, and the
+saved E1 results are kept.
 
 | # | Question |
 |---|---|
-| E1 | How fast can stolen password databases be cracked with different storage methods? |
-| E2 | Which attackers get in, and which protection stops each one (BASELINE vs ADAPTIVE)? |
-| E3 | How often would real users be asked for an extra check by mistake? |
-| E4 | Does tying logins to the device stop a stolen cookie? |
-| E5 | Can an attacker lock real users out, and does the risk check help? |
-| E6 | Is editing the security log detected? |
-| E7 | Do passkeys stop an attacker who tricked the user into giving up a code? |
+| E1 | How fast can stolen passwords be cracked with each storage method? |
+| E2 | Which attackers get in, with and without the risk check? |
+| E3 | How often are honest users asked for an extra check by mistake? |
+| E4 | Does tying a login to the device stop a stolen cookie? |
+| E5 | Can an attacker lock real users out? |
+| E6 | Is editing the security log caught? |
+| E7 | Do passkeys stop an attacker who phished a code? |
 
 ---
 
 # Section D: Results
 
-The CSV data and the charts below are in `results/`. All numbers are from the machine in
-section B and are reproducible: the experiments use fixed inputs and were rerun from a clean
-start with matching results.
+The data and charts are in `results/`.
 
-## E1 — Slow hashes resist cracking
+**E1. Slow password storage resists cracking.**
+Guesses per second: MD5 about 591,000, SHA-256 about 488,000, bcrypt about 3.4, Argon2id about
+13.5. MD5 and SHA-256 gave up every weak password; bcrypt and Argon2id gave up none.
 
-![E1 chart](results/e1_hash_cracking.png)
+![E1](results/e1_hash_cracking.png)
 
-Guessing speed on this machine: **MD5 ~591,000/s, SHA-256 ~488,000/s, bcrypt ~3.4/s,
-Argon2id ~13.5/s.** In the crack budget, MD5 and SHA-256 recover every weak password; bcrypt and
-Argon2id recover none. A fast hash lets an attacker try hundreds of thousands of guesses a second
-against a stolen database; Argon2id (what the app uses) makes that about 44,000 times slower.
+**E2. The risk check stops a stolen password from a new place.**
 
-## E2 — Which attacker gets in, and what stops it
-
-![E2 chart](results/e2_attacker_detection.png)
-
-| Attacker | BASELINE | ADAPTIVE |
+| Attacker | Password only | With risk check |
 |---|---|---|
-| naive_botnet | blocked (wrong passwords) | blocked (wrong passwords) |
-| vpn_attacker | **gets in** | **blocked by the risk check** |
-| targeted_attacker | **gets in** | **gets in** |
+| naive_botnet | blocked | blocked |
+| vpn_attacker | gets in | blocked |
+| targeted_attacker | gets in | gets in |
 
-The VPN attacker has the right password and only a BASELINE site lets it in; the risk check stops
-it. The targeted attacker copies the victim's whole context, so the risk check sees a normal login
-and it gets in under both — the case only a passkey stops (see E7).
+The targeted attacker copies everything about the victim, so it looks normal. Only a passkey
+stops that (E7).
 
-## E3 — The cost to real users
+![E2](results/e2_attacker_detection.png)
 
-![E3 chart](results/e3_false_positives.png)
+**E3. The cost to honest users.** At our setting (score 3), about 1 in 20 honest logins
+(4.6%) is asked for an extra check. A higher setting asks fewer users but catches fewer attackers.
 
-Share of honest logins asked for an extra check, by threshold:
+![E3](results/e3_false_positives.png)
 
-| Threshold | Flagged |
-|---|---|
-| 2 | 21.2% |
-| **3 (the app's setting)** | **4.6%** |
-| 4 | 4.0% |
-| 5 | 1.8% |
-| 7 | 0.0% |
+**E4. A stolen cookie fails on another device** when device binding is on, and works when it is off.
 
-Lower threshold = more attackers caught, but more real users nagged. At the app's setting (3),
-about 1 in 20 honest logins gets a second step.
+![E4](results/e4_stolen_session.png)
 
-## E4 — Device-bound sessions
+**E5. Lockout abuse.** With plain lockout, an attacker can lock the real owner out. With the
+risk check, the owner still gets in with a 6-digit code.
 
-![E4 chart](results/e4_stolen_session.png)
+![E5](results/e5_lockout_abuse.png)
 
-With session binding **on**, a stolen cookie replayed from another device is refused. With it
-**off**, the same cookie works. Binding a session to the browser, OS and network it was made on
-stops a copied cookie.
+**E6. Log tampering is caught.** After row 5 of the log was edited by hand, the check pointed to
+exactly row 5.
 
-## E5 — Lockout abuse
+![E6](results/e6_log_tampering.png)
 
-![E5 chart](results/e5_lockout_abuse.png)
+**E7. Passkeys cannot be phished.** A phished 6-digit code still works for the attacker. A passkey
+made on a fake site is refused, because a passkey only works on the real site's address.
 
-With plain lockout, an attacker who floods wrong passwords locks the real owner out (a
-denial-of-service). With risk-based handling, the owner is not hard-locked and still gets in via a
-one-time code, because the burst of failures raised the login's risk instead of freezing the
-account.
+![E7](results/e7_phishing_relay.png)
 
-## E6 — Tamper-evident log
-
-![E6 chart](results/e6_log_tampering.png)
-
-A clean 7-row chain verifies with no break. After one row (row 5) is edited directly with SQL, the
-chain check reports the break at exactly row 5. Each entry is hashed together with the entry before
-it, so a silent edit cannot go unnoticed.
-
-## E7 — Passkeys beat phishing
-
-![E7 chart](results/e7_phishing_relay.png)
-
-A phished 6-digit code **works** for the attacker: codes can be relayed to the real site in time. A
-passkey signature made for a look-alike phishing origin is **refused**: a passkey only signs for the
-real site's address, so it cannot be phished.
-
-## Limitations
-
-- **Context cloning.** An attacker who copies the victim's full context (country, network, browser)
-  looks like a normal login to the risk check (E2, targeted attacker). The answer is a passkey (E7),
-  not a smarter score.
-- **Phishable codes.** 6-digit authenticator codes can be relayed by a live phishing site (E7). They
-  still raise the bar for medium-risk logins; passkeys are the phishing-proof step for high risk.
-- **Deleting the newest log rows.** The hash chain detects edits to existing rows (E6) but does not
-  by itself prove that the most recent rows were not simply dropped.
-- **Synthetic E1/E3 inputs.** E1 uses a pure-Python crack (no GPU hashcat) and E3 uses a generated
-  honest-user population rather than the full public dataset; both model the same question and are
-  fully reproducible, but the absolute numbers would shift on other hardware or real traffic.
+**Limits.** An attacker who copies the victim's whole setup is not caught by the risk score (only
+a passkey stops them). The log catches edited entries but not deleted newest ones. E1 and E3 use
+practice data instead of real leaked passwords and real login records.
 
 ---
 
-## Optional: running with Docker and Nginx
+## Optional: Docker
 
-A second way to run the app puts Nginx in front of Flask as an extra firewall. Only Nginx's port
-is published; Flask cannot be reached directly.
+If you have Docker, `docker compose up` runs the same website behind Nginx (an extra firewall).
+Open http://localhost:8000 as before. This is optional; `python run.py` is the main way.
 
-```
-docker compose up
-```
-
-Open http://localhost:8000 as before. This is optional — plain `python run.py` is the main path.
-
-## Ground rules
-
-All attacks run only against our own app on our own computers. No real users, no real websites.
+All attacks in this project only target our own website on our own computers.

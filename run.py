@@ -8,6 +8,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import webbrowser
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -71,6 +73,16 @@ def install_packages():
     INSTALL_MARKER.write_text("ok\n", encoding="utf-8")
 
 
+def open_browser_soon():
+    """Open the login page in the browser one second after the app starts."""
+    # inside docker the host is 0.0.0.0 and there is no browser to open
+    if HOST != "localhost":
+        return
+    url = f"http://{HOST}:{PORT}"
+    timer = threading.Timer(1.0, webbrowser.open, args=[url])
+    timer.start()
+
+
 def start_app():
     """Start the Flask app on localhost:8000."""
     # imported here because Flask only exists inside .venv
@@ -82,6 +94,7 @@ def start_app():
         # lab mode trusts a header anyone can send, so say it loudly
         print("LAB MODE IS ON: any visitor can fake their IP and country. Attack runs only.")
     print(f"Open http://{HOST}:{PORT} in your browser. Press Ctrl+C to stop.")
+    open_browser_soon()
     # debug off: it would let anyone who sees an error run code
     routes.app.run(host=HOST, port=PORT, debug=False)
 
